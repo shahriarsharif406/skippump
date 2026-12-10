@@ -1,0 +1,14 @@
+{
+  "name": "skippump",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "SkipPump - irrigate-or-skip advisor with a back-tested Impact Receipt (water, pump fuel, CO2e, rice methane).",
+  "scripts": {
+    "test": "node tests/model.test.mjs",
+    "serve": "python3 -m http.server 8080"
+  },
+  "license": "MIT",
+  "dependencies": { "three": "^0.180.0" },
+  "devDependencies": { "puppeteer-core": "*" }
+}

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SkipPump — skip the pump when the sky has it covered</title>
+<meta name="description" content="SkipPump tells a farmer whether to irrigate or skip today, then shows an Impact Receipt: water, pump fuel, CO2e and rice methane saved in a 60-day back-test.">
+<meta name="theme-color" content="#0aa371">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230aa371'/%3E%3Cpath d='M32 10C24 22 18 29 18 38a14 14 0 0 0 28 0c0-9-6-16-14-28z' fill='%23ffd23f'/%3E%3Cpath d='M24 38l6 6 11-12' stroke='%23067a6e' stroke-width='5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<canvas id="scene" aria-label="3D cut-away of the field showing soil water, crop, pump and weather"></canvas>
+<div id="nowebgl" hidden>3D view needs WebGL. The advisor below still works.</div>
+
+<header class="top">
+  <div class="brand"><span class="logo" aria-hidden="true"></span><b>SkipPump</b><span class="tag" data-i18n="tagline">Skip the pump when the sky has it covered.</span></div>
+  <div class="topbtns">
+    <button id="btnSetup" class="pill" aria-expanded="true" data-i18n="setup">Setup</button>
+    <button id="btnLang" class="pill" aria-label="Language">বাংলা</button>
+    <button id="btnAbout" class="pill" data-i18n="how">How it works</button>
+  </div>
+</header>
+
+<aside id="panel" class="card" aria-label="Field setup">
+  <label class="fld"><span data-i18n="place">Place</span>
+    <div class="row">
+      <input id="q" type="search" placeholder="Search a town or village…" autocomplete="off" enterkeyhint="search">
+      <button id="btnGeo" class="icon" title="Use my location" aria-label="Use my location">◎</button>
+    </div>
+    <ul id="results" class="results" hidden></ul>
+  </label>
+  <div class="chips" id="presets"></div>
+  <div id="placeName" class="placeName"></div>
+
+  <div class="fld"><span data-i18n="crop">Crop</span><div class="chips" id="cropChips"></div></div>
+  <label class="fld"><span><span data-i18n="age">Crop age</span>: <b id="ageVal"></b></span><input id="age" type="range" min="1" max="150" value="45"></label>
+  <div class="fld"><span data-i18n="soil">Soil</span><div class="chips" id="soilChips"></div></div>
+  <div class="fld"><span data-i18n="method">Irrigation method</span><div class="chips" id="methodChips"></div></div>
+  <div class="two">
+    <label class="fld"><span data-i18n="area">Field size (ha)</span><input id="area" type="number" min="0.05" max="1000" step="0.05" value="1"></label>
+    <label class="fld"><span data-i18n="last">Last irrigated</span>
+      <select id="last"></select></label>
+  </div>
+  <details class="adv"><summary data-i18n="adv">Pump & routine (assumptions)</summary>
+    <div class="fld"><span data-i18n="pump">Pump</span><div class="chips" id="pumpChips"></div></div>
+    <div class="two">
+      <label class="fld"><span data-i18n="head">Lift (m)</span><input id="head" type="number" min="1" max="120" step="1" value="8"></label>
+      <label class="fld"><span data-i18n="grid">Grid kg CO₂/kWh</span><input id="grid" type="number" min="0" max="1.5" step="0.05" value="0.5"></label>
+    </div>
+    <div id="routineBox">
+      <div class="note" data-i18n="routineNote">Your current routine (used as the baseline):</div>
+      <div class="two">
+        <label class="fld"><span data-i18n="every">every (days)</span><input id="every" type="number" min="1" max="21" step="1" value="5"></label>
+        <label class="fld"><span data-i18n="depth">gross depth (mm)</span><input id="depth" type="number" min="2" max="150" step="1" value="40"></label>
+      </div>
+    </div>
+  </details>
+  <div id="wxBadge" class="badge"></div>
+</aside>
+
+<section id="verdict" class="card" aria-live="polite">
+  <div class="vTop"><span id="vLamp" class="lamp"></span><span id="vTitle" class="vTitle">…</span></div>
+  <div id="vLine" class="vLine"></div>
+  <div class="gauge"><div id="gFill"></div><span id="gLabel"></span></div>
+  <div id="fc" class="fc"></div>
+  <div class="what"><span data-i18n="whatif">What if?</span><div class="chips" id="scn"></div></div>
+</section>
+
+<section id="receipt" class="card">
+  <div class="rHead"><b data-i18n="receipt">Impact Receipt</b><span id="rSub"></span><button id="btnHow" class="link" data-i18n="calc">How is this calculated?</button></div>
+  <div id="rBody" class="rBody">
+    <div class="stat"><div class="big" id="sWater">—</div><div class="lab" id="lWater"></div></div>
+    <div class="stat"><div class="big" id="sFuel">—</div><div class="lab" id="lFuel"></div></div>
+    <div class="stat"><div class="big" id="sCO2">—</div><div class="lab" id="lCO2"></div></div>
+    <div class="stat"><div class="big" id="sCH4">—</div><div class="lab" id="lCH4"></div></div>
+    <div class="spark"><canvas id="spark" width="220" height="70"></canvas><div class="lab" id="lSpark"></div></div>
+  </div>
+  <div id="rNote" class="rNote"></div>
+</section>
+
+<div id="toast" role="status" hidden></div>
+
+<dialog id="about">
+  <form method="dialog"><button class="x" aria-label="Close">×</button></form>
+  <div id="aboutBody"></div>
+</dialog>
+
+<script type="module" src="src/app.js"></script>
+</body>
+</html>
